@@ -27,11 +27,11 @@ final class IconGaugeTests: XCTestCase {
         XCTAssertEqual(gauges.map(\.name), ["Claude", "Codex", "Muse", "Gemini", "Claude and GPT"])
         XCTAssertEqual(gauges[3].kind, .antigravity)
         XCTAssertEqual(gauges[4].kind, .antigravity)
-        XCTAssertEqual(gauges[4].fiveHour, 0)
-        XCTAssertEqual(gauges[4].weekly, 0.07)
-        XCTAssertNil(gauges[3].weekly)
-        XCTAssertEqual(gauges[0].fiveHour, 0.5)
-        XCTAssertEqual(gauges[0].weekly, 0.8)
+        XCTAssertEqual(gauges[4].outer, 0)
+        XCTAssertEqual(gauges[4].inner, 0.07)
+        XCTAssertNil(gauges[3].inner)
+        XCTAssertEqual(gauges[0].outer, 0.5)
+        XCTAssertEqual(gauges[0].inner, 0.8)
     }
 
     func testSameServiceSplitByModelGoesToBottomRow() {
@@ -42,7 +42,7 @@ final class IconGaugeTests: XCTestCase {
         let gauges = IconGauge.make(from: [service("Claude"), service("Codex"), gemini, other, service("Muse")])
         XCTAssertEqual(gauges.map(\.name), ["Claude", "Codex", "Muse", "Gemini", "Claude and GPT"])
         XCTAssertEqual(gauges[4].kind, .antigravity)
-        XCTAssertEqual(gauges[4].fiveHour, 0)
+        XCTAssertEqual(gauges[4].outer, 0)
     }
 
     func testSingleServiceWithModelStaysInTopRow() {
@@ -51,11 +51,32 @@ final class IconGaugeTests: XCTestCase {
         XCTAssertEqual(gauges.map(\.name), ["gpt-5", "Claude"])
     }
 
+    func testServiceWithoutFiveHourUsesWeeklyOutsideAndExtraInside() {
+        // Muse（5h 枠なし）: 外側（黒）= 1w、内側（サービス色）= extra
+        let muse = ServiceSummary(
+            name: "Muse", kind: .muse, health: .ok, updated: nil,
+            fiveHour: nil,
+            weekly: WindowSummary(label: "weekly", remaining: 0.95),
+            extras: [WindowSummary(label: "extra", remaining: 0.4, resetText: "never")], groups: [])
+        let gauge = IconGauge.make(from: [muse])[0]
+        XCTAssertEqual(gauge.outer, 0.95)
+        XCTAssertEqual(gauge.inner, 0.4)
+    }
+
+    func testServiceWithoutFiveHourOrExtraHasEmptyInner() {
+        let s = ServiceSummary(
+            name: "Muse", kind: .muse, health: .ok, updated: nil,
+            fiveHour: nil, weekly: WindowSummary(label: "weekly", remaining: 0.5), extras: [], groups: [])
+        let gauge = IconGauge.make(from: [s])[0]
+        XCTAssertEqual(gauge.outer, 0.5)
+        XCTAssertNil(gauge.inner)
+    }
+
     func testSingleGroupUsesServiceLevelValues() {
         let one = [GroupSummary(name: "Default", fiveHour: WindowSummary(label: "5h", remaining: 0.1), weekly: nil)]
         let gauges = IconGauge.make(from: [service("Codex", groups: one)])
         XCTAssertEqual(gauges.map(\.name), ["Codex"])
-        XCTAssertEqual(gauges[0].fiveHour, 0.5)
+        XCTAssertEqual(gauges[0].outer, 0.5)
     }
 
     func testHealthIsCarriedToGroupGauges() {
