@@ -10,8 +10,12 @@ enum AgentProcessScanner {
         var found: Set<AgentKind> = []
         let uid = getuid()
         for pid in allProcessIDs() where pid > 0 {
-            guard ownerUID(of: pid) == uid, let path = executablePath(of: pid) else { continue }
-            if let agent = AgentProcessMatcher.agent(executablePath: path, arguments: arguments(of: pid)) {
+            guard ownerUID(of: pid) == uid else { continue }
+            let procArgs = processArguments(of: pid)
+            // 実行ファイルがアップデートで消えたプロセス（Homebrew cask の旧版など）は proc_pidpath が ENOENT になるので、
+            // KERN_PROCARGS2 に残る起動時のパスで代用する。
+            guard let path = executablePath(of: pid) ?? procArgs?.executablePath else { continue }
+            if let agent = AgentProcessMatcher.agent(executablePath: path, arguments: procArgs?.arguments ?? []) {
                 found.insert(agent)
             }
         }
@@ -41,18 +45,20 @@ enum AgentProcessScanner {
         return String(cString: buffer)
     }
 
-    /// `KERN_PROCARGS2` から argv を読む（先頭 3 つまでで足りる）。
-    private static func arguments(of pid: pid_t) -> [String] {
+    /// `KERN_PROCARGS2` から起動時の実行パスと argv を読む（argv は先頭 3 つまでで足りる）。
+    private static func processArguments(of pid: pid_t) -> (executablePath: String?, arguments: [String])? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return [] }
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
         var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return [] }
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
 
         // 先頭は argc、その後に実行パス、NUL 埋め、argv が NUL 区切りで続く。
         let argc = buffer.withUnsafeBytes { $0.load(as: Int32.self) }
         var index = MemoryLayout<Int32>.size
+        let pathStart = index
         while index < size, buffer[index] != 0 { index += 1 }  // 実行パス
+        let execPath = String(decoding: buffer[pathStart..<index], as: UTF8.self)
         while index < size, buffer[index] == 0 { index += 1 }  // 埋め草
         var args: [String] = []
         while index < size, args.count < min(Int(argc), 3) {
@@ -61,7 +67,7 @@ enum AgentProcessScanner {
             args.append(String(decoding: buffer[start..<index], as: UTF8.self))
             index += 1
         }
-        return args
+        return (execPath.isEmpty ? nil : execPath, args)
     }
 }
 

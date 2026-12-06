@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isScanning = false
             guard settings.sleep.preventWhileAgentRunning else { return }
             if agents != runningAgents {
-                log.info("running agents: \(agents.map(\.rawValue).sorted().joined(separator: ","), privacy: .public)")
+                log.notice("running agents: \(agents.map(\.rawValue).sorted().joined(separator: ","), privacy: .public)")
             }
             runningAgents = agents
             renderLimits()
