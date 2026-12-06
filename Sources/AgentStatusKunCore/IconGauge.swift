@@ -6,10 +6,10 @@ public struct IconGauge: Equatable, Sendable {
     /// 外側（5h）のリングの色を決める。
     public var kind: ServiceKind?
     public var health: ServiceHealth
-    /// 5h の残量（0〜1）。外側のリング。
-    public var fiveHour: Double?
-    /// 週の残量（0〜1）。内側のリング。
-    public var weekly: Double?
+    /// 外側のリング（黒）の残量（0〜1）。通常は 5h、5h 枠の無いサービス（Muse）は週。
+    public var outer: Double?
+    /// 内側のリング（サービス色）の残量（0〜1）。通常は週、5h 枠の無いサービスはその他の枠（Muse の extra）。
+    public var inner: Double?
 
     /// サマリからアイコンに並べるゲージを作る。
     /// モデル別に枠が分かれているサービス（Antigravity 等）はモデルごとに 1 個ずつ、
@@ -28,12 +28,13 @@ public struct IconGauge: Equatable, Sendable {
             if s.groups.count > 1 {
                 for g in s.groups {
                     perModel.append(IconGauge(name: g.name, kind: s.kind, health: s.health,
-                                              fiveHour: g.fiveHour?.remaining, weekly: g.weekly?.remaining))
+                                              outer: g.fiveHour?.remaining, inner: g.weekly?.remaining))
                 }
                 continue
             }
+            let rings = ringValues(s)
             let gauge = IconGauge(name: s.model ?? s.name, kind: s.kind, health: s.health,
-                                  fiveHour: s.fiveHour?.remaining, weekly: s.weekly?.remaining)
+                                  outer: rings.outer, inner: rings.inner)
             if (counts[identity(s)] ?? 0) > 1 {
                 perModel.append(gauge)
             } else {
@@ -41,6 +42,14 @@ public struct IconGauge: Equatable, Sendable {
             }
         }
         return plain + perModel
+    }
+
+    /// 外側 = 5h・内側 = 週。5h 枠が無ければ 1 段ずらして外側 = 週・内側 = その他の枠（最初の 1 つ）。
+    private static func ringValues(_ s: ServiceSummary) -> (outer: Double?, inner: Double?) {
+        if let fiveHour = s.fiveHour {
+            return (fiveHour.remaining, s.weekly?.remaining)
+        }
+        return (s.weekly?.remaining, s.extras.first?.remaining)
     }
 
     private static func identity(_ s: ServiceSummary) -> String {

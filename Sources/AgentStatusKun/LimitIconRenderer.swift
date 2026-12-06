@@ -6,7 +6,8 @@ import AgentStatusKunCore
 /// サービス（モデルグループが複数あるサービスはグループ）ごとに円グラフ 1 個を作り、
 /// 2 段のグリッドに並べた 1 枚の画像にする（例: 上段 Claude / Codex / Muse、下段 Antigravity の 2 グループ）。
 /// 円グラフは二重リングで、外側 = 5h 残量（黒。ダークでは白）、
-/// 内側 = 週残量（サービスの色: Claude = オレンジ / Codex = 水色 / Antigravity = 赤 / Muse = 青）を 12 時から時計回りに塗る。ok 以外の状態のゲージは薄く描く。
+/// 内側 = 週残量（サービスの色: Claude = オレンジ / Codex = 水色 / Antigravity = 赤 / Muse = 青）を 12 時から時計回りに塗る。
+/// 5h 枠の無いサービス（Muse）は 1 段ずらして外側 = 週、内側 = その他の枠（extra）。ok 以外の状態のゲージは薄く描く。
 /// 色付きなので template 画像にはしない。下地（トラック）の色はメニューバーの明暗に追従させるため、
 /// `drawingHandler` 方式で描画のたびに現在の外観から解決する。
 enum LimitIconRenderer {
@@ -79,11 +80,11 @@ enum LimitIconRenderer {
         let alpha = (gauge?.health == .ok) ? alpha : alpha * 0.4
         let rings = GaugeRings(diameter: rect.width)
         let center = NSPoint(x: rect.midX, y: rect.midY)
-        drawRing(rings.outer, center: center, fraction: gauge?.fiveHour, color: fiveHourColor, track: track, alpha: alpha)
+        drawRing(rings.outer, center: center, fraction: gauge?.outer, color: fiveHourColor, track: track, alpha: alpha)
         // 内側（週）の下地はサービスの色を薄くしたもの。週が 0% でも色でサービスを見分けられる。
         let innerColor = weeklyColor(for: gauge?.kind)
         let innerTrack = gauge == nil ? track : innerColor.withAlphaComponent(0.3 * alpha)
-        drawRing(rings.inner, center: center, fraction: gauge?.weekly, color: innerColor, track: innerTrack, alpha: alpha)
+        drawRing(rings.inner, center: center, fraction: gauge?.inner, color: innerColor, track: innerTrack, alpha: alpha)
     }
 
     private static func drawRing(_ ring: GaugeRings.Ring, center: NSPoint, fraction: Double?,

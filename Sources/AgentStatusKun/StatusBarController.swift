@@ -169,7 +169,7 @@ final class StatusBarController: NSObject {
         // 1% 単位で変わったときだけ描き直す。
         func pct(_ v: Double?) -> String { v.map { String(Int($0 * 100)) } ?? "-" }
         let cells = IconGauge.make(from: state.summaries).map {
-            "\($0.kind?.rawValue ?? $0.name):\($0.name):\($0.health):\(pct($0.fiveHour)):\(pct($0.weekly))"
+            "\($0.kind?.rawValue ?? $0.name):\($0.name):\($0.health):\(pct($0.outer)):\(pct($0.inner))"
         }
         return cells.joined(separator: "|") + "|stale=\(state.isStale || state.lastSuccess == nil)|h=\(iconHeight)|sleep=\(state.sleep.markKey)"
     }
