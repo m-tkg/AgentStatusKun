@@ -1,0 +1,74 @@
+/* Menu (StatusBarController) */
+"menu.version" = "AgentStatusKun %@";
+"menu.settings" = "設定…";
+"menu.check_update" = "アップデートを確認…";
+"menu.install_update" = "アップデート %@ をインストール…";
+"menu.quit" = "AgentStatusKun を終了";
+"menu_bar.local" = "ローカル";
+
+/* Settings window */
+"settings.window.title" = "AgentStatusKun 設定";
+"tab.general" = "一般";
+
+"button.cancel" = "キャンセル";
+
+/* General tab */
+"settings.launch_at_login" = "ログイン時に起動";
+"settings.version" = "バージョン %@";
+
+/* Update flow */
+"update.latest" = "AgentStatusKun %@ は最新です。";
+"update.check_failed" = "アップデートの確認に失敗しました: %@";
+"update.available.title" = "アップデート %@ が利用可能です";
+"update.available.body" = "現在のバージョンは %@ です。今すぐインストールしますか?";
+"update.button.update" = "アップデート";
+"update.button.open_release" = "リリースページを開く";
+"update.failed" = "アップデートに失敗しました: %@";
+
+/* Login item */
+"login_item.requires_approval" = "ログイン項目が無効になっています。システム設定 > 一般 > ログイン項目 で AgentStatusKun を有効にしてください。";
+
+/* Alerts */
+"alert.error.title" = "エラー";
+
+/* Update errors */
+"error.fetch_release_http" = "リリース情報の取得に失敗しました (HTTP %d)。";
+"error.parse_release" = "リリース情報の解析に失敗しました。";
+"error.no_zip_asset" = "リリースに .zip アセットが見つかりません。";
+"error.download_http" = "ダウンロードに失敗しました (HTTP %d)。";
+"error.not_writable" = "アプリバンドルに書き込めません: %@";
+"error.no_zip" = "ダウンロードしたアーカイブが見つかりません。";
+"error.command_failed" = "コマンドが失敗しました: %@";
+"error.no_app_in_archive" = "アーカイブ内に .app が見つかりません。";
+"error.bundle_id_mismatch" = "ダウンロードしたアプリのバンドルIDが一致しません。";
+
+/* Limit display (menu) */
+"menu.refresh" = "今すぐ更新";
+"menu.open_web_ui" = "Web UI を開く…";
+"menu.last_update" = "最終更新: %@";
+"menu.last_update.never" = "最終更新: --";
+"menu.fetch_error" = "取得に失敗: %@";
+"menu.no_data" = "まだデータがありません";
+"menu.status.auth" = "要再認証";
+"menu.status.pending" = "取得待ち";
+"menu.status.error" = "エラー";
+
+/* Limit tab */
+"tab.limit" = "リミット";
+"settings.limit.api_url" = "collector の API URL";
+"settings.limit.apply" = "適用";
+"settings.limit.reset_url" = "既定の URL に戻す";
+"settings.limit.interval" = "更新間隔";
+"settings.limit.seconds" = "%d 秒";
+"settings.limit.minutes" = "%d 分";
+"settings.limit.services" = "表示するサービス";
+"settings.limit.services_note" = "collector の Web UI 設定で無効なサービスは、ここで有効にしても表示されません。";
+
+/* Limit errors */
+"error.invalid_url" = "URL が不正です: %@";
+"error.fetch_http" = "HTTP %d";
+
+/* Sleep prevention */
+"menu.sleep.toggle" = "LLM agent 起動中はスリープしない";
+"menu.sleep.armed" = "待機中（エージェント未起動）";
+"menu.sleep.active" = "スリープ抑止中: %@";
