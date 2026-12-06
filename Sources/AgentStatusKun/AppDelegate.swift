@@ -42,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var agentScanTimer: Timer?
     private var runningAgents: Set<AgentKind> = []
     private var isScanning = false
+    /// 蓋を閉じてもスリープしない（エージェント起動中かつ電源接続中だけ。特権ヘルパー経由）。
+    private let clamshellBlocker = ClamshellSleepBlocker()
+    private let powerMonitor = PowerSourceMonitor()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         settings = store.load()
@@ -52,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             refreshNow: { [weak self] in self?.refreshLimits() },
             openWebUI: { [weak self] in self?.openWebUI() },
             toggleSleepPrevention: { [weak self] in self?.toggleSleepPrevention() },
+            openLidApprovalSettings: { [weak self] in self?.clamshellBlocker.openApprovalSettings() },
             quit: { NSApp.terminate(nil) }
         )
 
@@ -64,6 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar?.onMenuContentChanged = { [weak self] in
             self?.kuntraykunBridge?.exportMenuSnapshot()
         }
+
+        // 蓋閉じスリープ抑止: ヘルパーの状態や電源が変わったら描き直す（描き直しの中で有効/無効を決め直す）。
+        clamshellBlocker.onChange = { [weak self] in self?.renderLimits() }
+        powerMonitor.onChange = { [weak self] in self?.renderLimits() }
+        powerMonitor.start()
 
         // 設定の反映（取得タイマーの開始と初回取得を含む）。
         applySettings(settings)
@@ -100,6 +109,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.sleep.preventWhileAgentRunning.toggle()
         try? store.save(settings)
         applySettings(settings, previous: old)
+        if settings.sleep.preventWhileAgentRunning, clamshellBlocker.needsApproval {
+            confirmLidApproval()
+        }
+    }
+
+    /// 蓋閉じスリープ抑止のヘルパーが未許可なら、説明してからシステム設定を開く（ON に切り替えたときだけ）。
+    private func confirmLidApproval() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L.string("alert.lid_approval.title")
+        alert.informativeText = L.string("alert.lid_approval.body")
+        alert.addButton(withTitle: L.string("alert.lid_approval.open"))
+        alert.addButton(withTitle: L.string("alert.lid_approval.later"))
+        if alert.runModal() == .alertFirstButtonReturn {
+            clamshellBlocker.openApprovalSettings()
+        }
     }
 
     /// 設定 ON の間だけエージェントの起動を定期確認する。OFF なら確認をやめて抑止も解く。
@@ -114,6 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             timer.tolerance = 2
             agentScanTimer = timer
+            // 蓋閉じスリープ抑止のヘルパーを登録しておく（初回はシステム設定で許可が必要）。
+            clamshellBlocker.registerIfNeeded()
             scanAgents()
         } else {
             runningAgents = []
@@ -143,6 +170,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         sleepAssertion.set(false)
+        // 応答を待たずに終了しても、ヘルパーがこのプロセスの終了を見て元へ戻す。
+        clamshellBlocker.setDesired(false)
+    }
+
+    /// メニューに出す蓋閉じスリープ抑止の状態。
+    private func lidStatus(for sleep: SleepPreventionState, onACPower: Bool) -> LidStatus {
+        guard sleep != .off, clamshellBlocker.isAvailable else { return .hidden }
+        if clamshellBlocker.isArmed { return .armed }
+        if clamshellBlocker.needsApproval { return .needsApproval }
+        if let error = clamshellBlocker.registrationErrorDescription { return .unavailable(error) }
+        if sleep.preventsSleep {
+            if !onACPower { return .onBattery }
+            if clamshellBlocker.lastRequestFailed { return .unavailable(L.string("menu.sleep.lid.helper_failed")) }
+        }
+        return .hidden
     }
 
     // MARK: - リミット取得
@@ -192,6 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func renderLimits() {
         let sleep = sleepState
         sleepAssertion.set(sleep.preventsSleep)
+        let onACPower = powerMonitor.isOnACPower
+        clamshellBlocker.setDesired(LidClosedKeepAwake.isWanted(sleep: sleep, onACPower: onACPower))
         let now = Date()
         let summaries = lastResponse.map {
             LimitSummarizer.summarize($0, now: now, hidden: settings.limit.hiddenServices)
@@ -201,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isStale = lastSuccess.map { now.timeIntervalSince($0) > staleAfter } ?? true
         statusBar?.update(state: .init(
             summaries: summaries, lastSuccess: lastSuccess, errorMessage: lastError, isStale: isStale, now: now,
-            sleep: sleep))
+            sleep: sleep, lid: lidStatus(for: sleep, onACPower: onACPower)))
     }
 
     private func openWebUI() {
