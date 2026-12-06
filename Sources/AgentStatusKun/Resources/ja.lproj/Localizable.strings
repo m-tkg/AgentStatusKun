@@ -72,3 +72,14 @@
 "menu.sleep.toggle" = "LLM agent 起動中はスリープしない";
 "menu.sleep.armed" = "待機中（エージェント未起動）";
 "menu.sleep.active" = "スリープ抑止中: %@";
+
+/* Lid-closed keep-awake */
+"menu.sleep.lid.armed" = "蓋を閉じてもスリープしない（電源接続中）";
+"menu.sleep.lid.battery" = "バッテリー駆動中は蓋を閉じるとスリープします";
+"menu.sleep.lid.approve" = "蓋を閉じてもスリープしないようにする…（システム設定で許可）";
+"menu.sleep.lid.unavailable" = "蓋閉じのスリープ抑止を使えません: %@";
+"menu.sleep.lid.helper_failed" = "補助プロセスに接続できません";
+"alert.lid_approval.title" = "蓋を閉じてもスリープしないようにするには許可が必要です";
+"alert.lid_approval.body" = "蓋を閉じたときのスリープは通常の方法では止められないため、AgentStatusKun の補助プロセス（root で pmset disablesleep を切り替えるだけ）を使います。システム設定の「ログイン項目」で AgentStatusKun を許可してください。\n\n有効になるのはエージェント起動中かつ電源接続中だけです。許可しなくても、蓋を開けている間のスリープ抑止は使えます。";
+"alert.lid_approval.open" = "システム設定を開く";
+"alert.lid_approval.later" = "あとで";

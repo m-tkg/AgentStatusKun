@@ -72,3 +72,14 @@
 "menu.sleep.toggle" = "Prevent Sleep While an LLM Agent Is Running";
 "menu.sleep.armed" = "Waiting (no agent running)";
 "menu.sleep.active" = "Preventing sleep: %@";
+
+/* Lid-closed keep-awake */
+"menu.sleep.lid.armed" = "Stays awake with the lid closed (on power adapter)";
+"menu.sleep.lid.battery" = "Sleeps when the lid is closed on battery";
+"menu.sleep.lid.approve" = "Allow Staying Awake with the Lid Closed… (System Settings)";
+"menu.sleep.lid.unavailable" = "Lid-closed keep-awake unavailable: %@";
+"menu.sleep.lid.helper_failed" = "Cannot connect to the helper";
+"alert.lid_approval.title" = "Approval needed to stay awake with the lid closed";
+"alert.lid_approval.body" = "Sleep on lid close cannot be prevented the usual way, so AgentStatusKun uses a helper that only toggles pmset disablesleep as root. Allow AgentStatusKun in System Settings > Login Items.\n\nIt only takes effect while an agent is running and the Mac is on a power adapter. Without approval, sleep is still prevented while the lid is open.";
+"alert.lid_approval.open" = "Open System Settings";
+"alert.lid_approval.later" = "Later";

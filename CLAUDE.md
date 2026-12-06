@@ -38,6 +38,12 @@
   ON のときはアイコンのグリッド右下（1 マス余分に取って必ず空ける）にコーヒーカップのマーク: 待機中（エージェント未起動）= 黒（ダークでは白）、エージェントが見つかって抑止中 = 赤。
   メニューにはチェックと「スリープ抑止中: Claude Code」などの状態行。設定ダイアログには出さない（ダイアログからの保存時は
   `sleep` を現在値で引き継ぎ、ダイアログ表示中にメニューで切り替えても巻き戻らないようにしている）。
+  **蓋閉じ（clamshell sleep）**: アサーションでは止められないため、mytty と同じく同梱の特権ヘルパー
+  `AgentStatusKunClamshellHelper`（SMAppService の LaunchDaemon、XPC）が root で `pmset disablesleep 1/0` を切り替える。
+  有効にするのはエージェント起動中かつ電源接続中だけ（`LidClosedKeepAwake`。バッテリーでは発熱・電池切れを避けて使わない）。
+  電源の変化は `PowerSourceMonitor`（IOPS 通知）で即反映。ヘルパーはアプリの PID を 2 秒毎に監視し、
+  アプリが落ちたら元へ戻す（Core の `ClamshellHelperCore`）。初回はシステム設定「ログイン項目」で許可が要る:
+  スリープ抑止 ON 時に登録し、未許可ならメニューの状態行（クリックで設定を開く）と ON 切り替え時のダイアログで案内する。
 - **設定「リミット」タブ**: collector の API URL（確定時のみ反映）、更新間隔（30 秒 / 1 / 5 / 15 分）、表示するサービス。
 
 ## 技術メモ
@@ -63,7 +69,14 @@
 - プロセス走査（`AgentProcessScanner`）は `proc_listallpids` / `proc_pidpath` / `KERN_PROCARGS2`。自分のユーザーのプロセスだけ見る。
   1 回 0.05 秒程度で、バックグラウンドで実行する。抑止の確認は `pmset -g assertions` に
   `PreventUserIdleSystemSleep named: "An LLM agent is running (AgentStatusKun)"` が出るかで見る。
-- TCC 権限は不要。
+- TCC 権限は不要（蓋閉じスリープ抑止のヘルパーだけ「ログイン項目」でのバックグラウンド実行の許可が要る）。
+- 蓋閉じヘルパーの同梱は `bundle.sh`: `Contents/MacOS/AgentStatusKunClamshellHelper` と
+  `Contents/Library/LaunchDaemons/<bundle ID>.clamshelld.plist`（ラベル＝ mach サービス名、`ClamshellHelperService`）。
+  ヘルパーは識別子をラベルにして先に個別署名し、アプリ本体は `--deep` なしで署名する。ヘルパーは
+  `com.mtkg.agentstatuskun(.local)` かつ OU `G72M73C546` で署名されたアプリからの XPC 接続だけ受け付けるため、
+  アドホック署名では使えない（Developer ID の無い開発機では `TEAM_ID=<個人ID> SIGN_IDENTITY="Apple Development: …"` で
+  署名すると OU が同じなので試せる）。確認は `pmset -g | grep SleepDisabled`。
+  mytty も同じ `pmset disablesleep` を使うため、両方が有効のときに片方が解除すると、もう片方の分も解除される。
 - kuntraykun に集約させるとアイコン（＝表示そのもの）が隠れるので、このアプリは集約対象から外して使うのが基本。
 
 ## Kuntraykun 連携（実装済み・kunkit 利用）

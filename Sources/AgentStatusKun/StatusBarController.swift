@@ -16,6 +16,7 @@ final class StatusBarController: NSObject {
     private let refreshNow: () -> Void
     private let openWebUI: () -> Void
     private let toggleSleepPrevention: () -> Void
+    private let openLidApprovalSettings: () -> Void
     private let quitApp: () -> Void
     private var updateItem: NSMenuItem!
     /// 残量の詳細（サービスごとの行）を差し込む位置の目印。
@@ -24,6 +25,8 @@ final class StatusBarController: NSObject {
     private var errorItem: NSMenuItem!
     private var sleepToggleItem: NSMenuItem!
     private var sleepStatusItem: NSMenuItem!
+    /// 蓋閉じスリープ抑止の状態（未許可のときはクリックでシステム設定を開く）。
+    private var lidStatusItem: NSMenuItem!
     /// 新版ありを示す赤バッジ（アイコン右下にオーバーレイ）。
     private var badgeView: NSView?
     /// バッジの横位置（アイコン幅に追従させる）。
@@ -53,6 +56,7 @@ final class StatusBarController: NSObject {
         refreshNow: @escaping () -> Void,
         openWebUI: @escaping () -> Void,
         toggleSleepPrevention: @escaping () -> Void,
+        openLidApprovalSettings: @escaping () -> Void,
         quit: @escaping () -> Void
     ) {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -61,6 +65,7 @@ final class StatusBarController: NSObject {
         self.refreshNow = refreshNow
         self.openWebUI = openWebUI
         self.toggleSleepPrevention = toggleSleepPrevention
+        self.openLidApprovalSettings = openLidApprovalSettings
         self.quitApp = quit
         super.init()
 
@@ -103,6 +108,10 @@ final class StatusBarController: NSObject {
         sleepStatusItem.indentationLevel = 1
         sleepStatusItem.isHidden = true
         menu.addItem(sleepStatusItem)
+        lidStatusItem = menuItem(title: "", action: #selector(handleOpenLidApproval), key: "")
+        lidStatusItem.indentationLevel = 1
+        lidStatusItem.isHidden = true
+        menu.addItem(lidStatusItem)
         menu.addItem(.separator())
         menu.addItem(menuItem(title: L.string("menu.settings"), action: #selector(handleOpenSettings), key: ","))
         updateItem = menuItem(title: Self.checkUpdateTitle, action: #selector(handleCheckForUpdate), key: "")
@@ -125,19 +134,38 @@ final class StatusBarController: NSObject {
         var now: Date
         /// スリープ抑止の状態（アイコン右下のマークとメニューのチェック）。
         var sleep: SleepPreventionState
+        /// 蓋閉じスリープ抑止の状態（メニューの状態行）。
+        var lid: LidStatus = .hidden
     }
 
     func update(state: LimitState) {
         updateIcon(state)
         updateMenu(state)
-        updateSleepItems(state.sleep)
+        updateSleepItems(state.sleep, lid: state.lid)
     }
 
     private var lastSleepState: SleepPreventionState?
+    private var lastLidStatus: LidStatus?
 
-    private func updateSleepItems(_ sleep: SleepPreventionState) {
-        guard sleep != lastSleepState else { return }
+    private func updateSleepItems(_ sleep: SleepPreventionState, lid: LidStatus) {
+        guard sleep != lastSleepState || lid != lastLidStatus else { return }
         lastSleepState = sleep
+        lastLidStatus = lid
+        switch lid {
+        case .hidden:
+            lidStatusItem.isHidden = true
+        case .armed:
+            lidStatusItem.title = L.string("menu.sleep.lid.armed")
+        case .onBattery:
+            lidStatusItem.title = L.string("menu.sleep.lid.battery")
+        case .needsApproval:
+            lidStatusItem.title = L.string("menu.sleep.lid.approve")
+        case .unavailable(let reason):
+            lidStatusItem.title = L.format("menu.sleep.lid.unavailable", reason)
+        }
+        if lid != .hidden { lidStatusItem.isHidden = false }
+        // クリックできるのは未許可のときだけ（システム設定を開く）。
+        lidStatusItem.isEnabled = lid == .needsApproval
         sleepToggleItem.state = sleep == .off ? .off : .on
         switch sleep {
         case .off:
@@ -306,6 +334,7 @@ final class StatusBarController: NSObject {
     @objc private func handleRefresh() { refreshNow() }
     @objc private func handleOpenWebUI() { openWebUI() }
     @objc private func handleToggleSleep() { toggleSleepPrevention() }
+    @objc private func handleOpenLidApproval() { openLidApprovalSettings() }
     @objc private func handleQuit() { quitApp() }
 }
 
@@ -318,4 +347,18 @@ private extension SleepPreventionState {
         case .active: return "active"
         }
     }
+}
+
+/// メニューに出す蓋閉じスリープ抑止の状態。
+enum LidStatus: Equatable {
+    /// 出さない（スリープ抑止 OFF、エージェント未起動で問題も無い、など）。
+    case hidden
+    /// 蓋を閉じてもスリープしない状態にしている。
+    case armed
+    /// エージェント起動中だがバッテリー駆動なので、蓋を閉じるとスリープする。
+    case onBattery
+    /// ヘルパーがシステム設定で未許可（クリックで開く）。
+    case needsApproval
+    /// ヘルパーを使えない（理由付き）。
+    case unavailable(String)
 }

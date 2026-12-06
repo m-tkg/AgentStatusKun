@@ -36,6 +36,12 @@ let package = Package(
                 .process("Resources")
             ]
         ),
+        // 蓋閉じスリープ抑止の特権ヘルパー（root の launchd デーモン。`pmset disablesleep` だけを行う）。
+        // bundle.sh が Contents/MacOS に同梱し、SMAppService で登録する。
+        .executableTarget(
+            name: "AgentStatusKunClamshellHelper",
+            dependencies: ["AgentStatusKunCore"]
+        ),
         .testTarget(
             name: "AgentStatusKunCoreTests",
             dependencies: ["AgentStatusKunCore"]

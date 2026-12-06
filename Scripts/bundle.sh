@@ -44,6 +44,34 @@ mkdir -p "$APP/Contents/Resources"
 cp "$BIN_DIR/AgentStatusKun" "$APP/Contents/MacOS/AgentStatusKun"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
+# 蓋閉じスリープ抑止の特権ヘルパー（SMAppService のデーモン）。launchd ラベル（＝ mach サービス名）は
+# bundle ID から作り、本番とローカルビルドがそれぞれ別のデーモンを登録する（ClamshellHelperService と一致させる）。
+HELPER_NAME="AgentStatusKunClamshellHelper"
+CLAMSHELL_LABEL="$BUNDLE_ID.clamshelld"
+cp "$BIN_DIR/$HELPER_NAME" "$APP/Contents/MacOS/$HELPER_NAME"
+mkdir -p "$APP/Contents/Library/LaunchDaemons"
+cat > "$APP/Contents/Library/LaunchDaemons/$CLAMSHELL_LABEL.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>$CLAMSHELL_LABEL</string>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/$HELPER_NAME</string>
+	<key>MachServices</key>
+	<dict>
+		<key>$CLAMSHELL_LABEL</key>
+		<true/>
+	</dict>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>$BUNDLE_ID</string>
+	</array>
+</dict>
+</plist>
+PLIST
+
 # ローカル検証ビルドはバンドルID/表示名を差し替える（CFBundleExecutable は AgentStatusKun のまま）。
 if [[ "$LOCAL" == "1" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Contents/Info.plist"
@@ -80,10 +108,13 @@ if [[ -f "$ICON_SRC" ]]; then
   rm -rf "$ICONSET"
 fi
 
-# コード署名。
+# コード署名。ヘルパーは識別子を launchd ラベルにして先に個別署名し、その後アプリ本体を署名する
+# （--deep だとヘルパーの識別子が上書きされるので使わない）。
 if [[ "${AD_HOC:-0}" == "1" ]]; then
   echo "==> Codesign (ad-hoc)"
-  codesign --force --deep --sign - "$APP"
+  # アドホック署名ではヘルパーがアプリの署名要件（チーム ID）を満たせないため、蓋閉じスリープ抑止は使えない。
+  codesign --force --options runtime --identifier "$CLAMSHELL_LABEL" --sign - "$APP/Contents/MacOS/$HELPER_NAME"
+  codesign --force --sign - "$APP"
 else
   if ! security find-identity -v -p codesigning | grep -q "$TEAM_ID"; then
     echo "error: 署名アイデンティティが見つかりません (team id: $TEAM_ID)" >&2
@@ -91,11 +122,14 @@ else
     exit 1
   fi
   echo "==> Codesign ($SIGN_IDENTITY)"
-  codesign --force --deep --options runtime --timestamp \
+  codesign --force --options runtime --timestamp --identifier "$CLAMSHELL_LABEL" \
+    --sign "$SIGN_IDENTITY" "$APP/Contents/MacOS/$HELPER_NAME"
+  codesign --force --options runtime --timestamp \
     --sign "$SIGN_IDENTITY" "$APP"
 fi
 
 echo "==> Verify"
+codesign --verify --deep --strict --verbose=2 "$APP"
 codesign -dv "$APP" 2>&1 | grep -E "Identifier|TeamIdentifier|Signature|Authority" || true
 
 echo "==> Done: $APP"

@@ -12,6 +12,9 @@ LLM Agent の残りリミットをメニューバーに表示する macOS 常駐
 - メニューにサービスごとの棒グラフ・残量・リセット時刻を表示
 - メニューの「LLM agent 起動中はスリープしない」を ON にすると、エージェント（claude / codex / gemini / agy / opencode /
   cursor-agent の CLI と、Codex アプリ・Antigravity IDE）が起動している間はシステムをスリープさせない。ON の間はアイコン右下にコーヒーカップ（待機中は黒、エージェントが見つかって抑止中は赤）
+  - 電源接続中は蓋を閉じてもスリープしない（`pmset disablesleep` を root で切り替える同梱ヘルパーを使う。
+    初回だけシステム設定 → 一般 → ログイン項目と機能拡張 で AgentStatusKun のバックグラウンド実行を許可する）。
+    バッテリー駆動中は蓋を閉じるとスリープする
 - データは M5MyDashboard と同じ collector（`https://llmlimit.mtkg/api/device/llm`）から取得（既定 1 分毎）。
   表示するサービスは collector の Web UI（https://llmlimit.mtkg/settings）と、本アプリの設定「リミット」タブで選ぶ
 
